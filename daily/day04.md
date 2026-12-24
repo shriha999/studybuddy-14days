@@ -17,5 +17,8 @@
 - Temperature reflects the average kinetic energy of particles; higher values mean faster, more energetic motion.
 - Main scales: °C (0 °C = freezing, 100 °C = boiling), K (absolute), K = °C + 273.15), °F (primarily U.S.).
 - Thermometers translate particle-energy changes into readings; heat spontaneously flows from higher- to lower-temperature regions until equilibrium.
+-- Temperature reflects the average kinetic energy of particles; higher values mean faster, more energetic motion.
+- Main scales: °C (0 °C = freezing, 100 °C = boiling), K (absolute), K = °C + 273.15), °F (primarily U.S.).
+- Thermometers translate particle-energy changes into readings; heat spontaneously flows from higher- to lower-temperature regions until equilibrium.
 -
 -
