@@ -2,6 +2,7 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
 from studybuddy.llm import get_llm
+from studybuddy.schemas import FlashcardSet, QuizQuestion, QuizSet
 
 llm = get_llm()
 parser = StrOutputParser()
@@ -32,6 +33,41 @@ study_chain = (
 def run_batch_topics(topics: list[str], level: str = "college") -> list[str]:
     payload = [{"level": level, "topic": topic} for topic in topics]
     return study_chain.batch(payload)
+
+
+def _validate_quiz_questions(questions: list[QuizQuestion]) -> None:
+    if len(questions) != 3:
+        raise ValueError(f"Expected 3 questions, got {len(questions)}")
+    for i, q in enumerate(questions):
+        if len(q.options) != 4:
+            raise ValueError(f"Question {i} must have 4 options, got {len(q.options)}")
+        if not (0 <= q.correct_index <= 3):
+            raise ValueError(
+                f"Question {i} has invalid correct_index: {q.correct_index}"
+            )
+
+
+def make_flashcards(topic: str) -> FlashcardSet:
+    structured_llm = get_llm().with_structured_output(FlashcardSet)
+    prompt = (
+        f"Create exactly 5 beginner-friendly flashcards about '{topic}'. "
+        "Keep each answer to one short line."
+    )
+    result = structured_llm.invoke(prompt)
+    if len(result.cards) != 5:
+        raise ValueError(f"Expected 5 flashcards, got {len(result.cards)}")
+    return result
+
+
+def make_quiz(topic: str) -> QuizSet:
+    structured_llm = get_llm().with_structured_output(QuizSet)
+    prompt = (
+        f"Create a 3-question multiple-choice quiz about '{topic}'. "
+        "Each question must have 4 options and correct_index between 0 and 3."
+    )
+    result = structured_llm.invoke(prompt)
+    _validate_quiz_questions(result.questions)
+    return result
 
 
 if __name__ == "__main__":
