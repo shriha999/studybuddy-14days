@@ -1,6 +1,7 @@
 ﻿import streamlit as st
 from studybuddy.llm import get_llm
 from studybuddy.chains import study_chain, make_flashcards
+from studybuddy.schemas import QuizSet
 
 SYSTEM = {
     "role": "system",
@@ -16,13 +17,26 @@ if "messages" not in st.session_state:
 if "flashcards" not in st.session_state:
     st.session_state.flashcards = []
 
+if "quiz" not in st.session_state:
+    st.session_state.quiz = None
+
 with st.sidebar:
     st.header("Study Tools")
     topic = st.text_input("Topic or notes")
     level = st.selectbox("Level", ["Beginner", "Intermediate", "Exam Prep"])
+
     col1, col2 = st.columns(2)
     explain_clicked = col1.button("Explain")
     flashcards_clicked = col2.button("Flashcards")
+
+    quiz_clicked = st.button("Generate Quiz", use_container_width=True)
+    clear_clicked = st.button("Clear chat", use_container_width=True)
+
+    if clear_clicked:
+        st.session_state.messages = []
+        st.session_state.flashcards = []
+        st.session_state.quiz = None
+        st.rerun()
 
     if explain_clicked and topic.strip():
         clean_topic = topic.strip()
@@ -56,6 +70,15 @@ with st.sidebar:
         else:
             st.session_state.flashcards = [cards_result]
 
+    if quiz_clicked and topic.strip():
+        clean_topic = topic.strip()
+        quiz_llm = get_llm().with_structured_output(QuizSet)
+        quiz_data = quiz_llm.invoke(
+            f"Create a 3-question multiple-choice quiz on '{clean_topic}' for {level} level. "
+            "Each question must have 4 options, the exact answer, and a brief explanation."
+        )
+        st.session_state.quiz = quiz_data.model_dump()
+
     if st.session_state.flashcards:
         st.subheader("Flashcards")
         for i, card in enumerate(st.session_state.flashcards, start=1):
@@ -66,6 +89,20 @@ with st.sidebar:
 
 for m in st.session_state.messages:
     st.chat_message(m["role"]).write(m["content"])
+
+if st.session_state.quiz:
+    st.divider()
+    st.subheader(f"Quiz: {st.session_state.quiz.get('topic', 'Study Check')}")
+    for idx, q in enumerate(st.session_state.quiz.get("questions", []), start=1):
+        options = q.get("options") or ["True", "False"]
+        choice = st.radio(f"{idx}. {q['question']}", options, key=f"q_{idx}")
+        if st.button(f"Check Answer {idx}", key=f"check_{idx}"):
+            if choice == q.get("answer"):
+                st.success("Correct!")
+            else:
+                st.error(f"Answer: {q.get('answer')}")
+            if q.get("explanation"):
+                st.caption(q["explanation"])
 
 if prompt := st.chat_input("Ask me anything you are studying"):
     st.session_state.messages.append({"role": "user", "content": prompt})
