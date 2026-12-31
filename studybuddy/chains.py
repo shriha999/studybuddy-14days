@@ -77,3 +77,11 @@ if __name__ == "__main__":
         print(f"=== {topic} ===")
         print(output)
         print()
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.output_parsers import StrOutputParser
+from studybuddy.llm import get_llm
+
+_summarise_prompt = ChatPromptTemplate.from_template(
+    "Summarise the following study material clearly for a {level} student in concise bullets:\n\n{text}"
+)
+summarise_chain = _summarise_prompt | get_llm() | StrOutputParser()

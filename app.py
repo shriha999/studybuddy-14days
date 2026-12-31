@@ -1,6 +1,8 @@
 ﻿import streamlit as st
 from studybuddy.llm import get_llm
 from studybuddy.chains import study_chain, make_flashcards
+from studybuddy.chains import summarise_chain
+from studybuddy.loaders import load_all
 from studybuddy.schemas import QuizSet
 
 SYSTEM = {
@@ -28,6 +30,7 @@ with st.sidebar:
     col1, col2 = st.columns(2)
     explain_clicked = col1.button("Explain")
     flashcards_clicked = col2.button("Flashcards")
+    summarise_clicked = st.button("Summarise my notes", use_container_width=True)
 
     quiz_clicked = st.button("Generate Quiz", use_container_width=True)
     clear_clicked = st.button("Clear chat", use_container_width=True)
@@ -78,6 +81,18 @@ with st.sidebar:
             "Each question must have 4 options, the exact answer, and a brief explanation."
         )
         st.session_state.quiz = quiz_data.model_dump()
+        if summarise_clicked:
+            docs = load_all("data")
+            if not docs:
+                st.warning("Add at least one PDF, TXT, or MD file to data/ first.")
+            else:
+                 combined = "\n\n".join(d.page_content[:4000] for d in docs[:4])
+                 summary = summarise_chain.invoke({"level": level, "text": combined})
+                 st.session_state.messages.append({"role": "user", "content": f"Summarise my notes ({level})"})
+                 st.session_state.messages.append({"role": "assistant", "content": summary})
+                 st.rerun()
+        
+       
 
     if st.session_state.flashcards:
         st.subheader("Flashcards")
