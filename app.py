@@ -4,6 +4,7 @@ from studybuddy.chains import study_chain, make_flashcards
 from studybuddy.chains import summarise_chain
 from studybuddy.loaders import load_all
 from studybuddy.schemas import QuizSet
+from studybuddy.rag import ask_notes
 
 SYSTEM = {
     "role": "system",
@@ -34,24 +35,37 @@ with st.sidebar:
 
     quiz_clicked = st.button("Generate Quiz", use_container_width=True)
     clear_clicked = st.button("Clear chat", use_container_width=True)
+    st.divider()
+    st.subheader("Ask my notes")
+    rag_question = st.text_input("Question from your notes", key="rag_question")
+    ask_notes_clicked = st.button("Ask my notes", use_container_width=True)
 
-    if clear_clicked:
-        st.session_state.messages = []
-        st.session_state.flashcards = []
-        st.session_state.quiz = None
-        st.rerun()
+if clear_clicked:
+    st.session_state.messages = []
+    st.session_state.flashcards = []
+    st.session_state.quiz = None
+    st.session_state["last_sources"] = []
+    st.rerun()
 
-    if explain_clicked and topic.strip():
-        clean_topic = topic.strip()
-        result = study_chain.invoke({"topic": clean_topic, "level": level})
-        explanation = result.content if hasattr(result, "content") else str(result)
-        st.session_state.messages.append(
-            {"role": "user", "content": f"Explain ({level}): {clean_topic}"}
-        )
-        st.session_state.messages.append(
-            {"role": "assistant", "content": explanation}
-        )
-        st.rerun()
+if explain_clicked and topic.strip():
+    clean_topic = topic.strip()
+    result = study_chain.invoke({"topic": clean_topic, "level": level})
+    explanation = result.content if hasattr(result, "content") else str(result)
+    st.session_state.messages.append(
+        {"role": "user", "content": f"Explain ({level}): {clean_topic}"}
+    )
+    st.session_state.messages.append(
+        {"role": "assistant", "content": explanation}
+    )
+    st.rerun()
+
+if ask_notes_clicked and rag_question.strip():
+    with st.spinner("Searching your notes..."):
+        answer, docs = ask_notes(rag_question.strip())
+    st.session_state.messages.append({"role": "user", "content": f"Ask my notes: {rag_question.strip()}"})
+    st.session_state.messages.append({"role": "assistant", "content": answer})
+    st.session_state["last_sources"] = docs
+    st.rerun()
 
     if flashcards_clicked and topic.strip():
         clean_topic = topic.strip()
@@ -126,3 +140,10 @@ if prompt := st.chat_input("Ask me anything you are studying"):
     reply = get_llm().invoke([SYSTEM] + st.session_state.messages).content
     st.session_state.messages.append({"role": "assistant", "content": reply})
     st.chat_message("assistant").write(reply)
+    if st.session_state.get("last_sources"):
+          with st.expander("Sources"):
+             for d in st.session_state["last_sources"]:
+                 src = d.metadata.get("source", "unknown")
+                 page = d.metadata.get("page", "-")
+                 st.markdown(f"**{src}** (p.{page})")
+                 st.caption(d.page_content[:300])
